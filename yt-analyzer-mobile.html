@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="YT分析">
+<meta name="theme-color" content="#0f0f0f">
+<title>YT分析 — YouTube要約アプリ</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --card: #1a1a1a;
+    --card2: #222;
+    --border: #2a2a2a;
+    --accent: #00e5a0;
+    --accent-dim: rgba(0,229,160,0.12);
+    --accent2: #ff6b35;
+    --text: #f0f0f0;
+    --muted: #666;
+    --muted2: #444;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    overscroll-behavior: none;
+  }
+
+  /* ── App Shell ── */
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* ── Header ── */
+  .header {
+    padding: calc(var(--safe-top) + 14px) 20px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .header-logo {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .header-logo span { color: var(--accent); }
+
+  .header-badge {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-dim);
+    border: 1px solid rgba(0,229,160,0.3);
+    border-radius: 20px;
+    padding: 3px 10px;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Scroll Area ── */
+  .scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 20px 16px calc(var(--safe-bottom) + 100px);
+  }
+
+  /* ── Setup Card ── */
+  .setup-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 14px;
+  }
+
+  .setup-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .setup-label .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+  }
+
+  .field-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 15px;
+    padding: 13px 16px;
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+  .field-input:focus { border-color: var(--accent); }
+  .field-input::placeholder { color: var(--muted); }
+
+  .field-hint {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+    line-height: 1.5;
+  }
+  .field-hint a { color: var(--accent); text-decoration: none; }
+
+  /* ── Analyze Button ── */
+  .analyze-wrap {
+    position: fixed;
+    bottom: 0;
+    left: 0; right: 0;
+    padding: 12px 16px calc(var(--safe-bottom) + 12px);
+    background: linear-gradient(transparent, var(--bg) 30%);
+    z-index: 20;
+  }
+
+  .analyze-btn {
+    width: 100%;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 14px;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 17px;
+    padding: 16px;
+    cursor: pointer;
+    letter-spacing: 0.3px;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .analyze-btn:active { transform: scale(0.97); }
+  .analyze-btn:disabled {
+    background: var(--card2);
+    color: var(--muted);
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* ── Status ── */
+  .status-card {
+    display: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 14px;
+    align-items: center;
+    gap: 14px;
+  }
+  .status-card.show { display: flex; }
+  .status-card.error { border-color: rgba(255,107,53,0.4); }
+
+  .status-icon {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: var(--accent-dim);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .status-icon.error-icon { background: rgba(255,107,53,0.12); }
+
+  .pulse-ring {
+    width: 20px; height: 20px;
+    border: 2.5px solid var(--accent);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .status-text-wrap {}
+  .status-step {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 2px;
+  }
+  .status-step.error-text { color: var(--accent2); }
+  .status-detail { font-size: 12px; color: var(--muted); }
+
+  /* ── Progress ── */
+  .progress-bar-wrap {
+    background: var(--card2);
+    border-radius: 4px;
+    height: 3px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 4px;
+    transition: width 0.5s ease;
+    width: 0%;
+  }
+
+  /* ── Results ── */
+  #results { display: none; }
+  #results.show { display: block; }
+
+  .result-section {
+    margin-bottom: 14px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+  }
+  .section-header:active { background: var(--card2); }
+  .section-header.open {
+    border-radius: 16px 16px 0 0;
+    border-bottom-color: transparent;
+  }
+
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  .section-emoji {
+    width: 34px; height: 34px;
+    background: var(--card2);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+
+  .section-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-count {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .chevron {
+    color: var(--muted);
+    font-size: 14px;
+    transition: transform 0.2s;
+  }
+  .section-header.open .chevron { transform: rotate(180deg); }
+
+  .section-body {
+    display: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 16px 16px;
+    overflow: hidden;
+  }
+  .section-body.open { display: block; }
+
+  /* ── Video Info ── */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+  }
+  .info-cell {
+    background: var(--card);
+    padding: 14px 16px;
+  }
+  .info-key {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .info-val { font-size: 14px; font-weight: 600; line-height: 1.3; }
+
+  /* ── Transcript ── */
+  .transcript-list { padding: 4px 0; }
+
+  .t-item {
+    display: flex;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .t-item:last-child { border-bottom: none; }
+
+  .t-ts {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+    padding-top: 2px;
+    min-width: 48px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .t-text { font-size: 14px; color: #ccc; line-height: 1.55; }
+
+  /* ── Topics ── */
+  .topic-item {
+    border-bottom: 1px solid var(--border);
+    padding: 16px;
+  }
+  .topic-item:last-child { border-bottom: none; }
+
+  .topic-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .topic-num-badge {
+    width: 32px; height: 32px;
+    background: var(--accent);
+    color: #000;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .topic-meta {}
+  .topic-ts {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 3px;
+  }
+  .topic-title-text {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .topic-summary {
+    font-size: 13px;
+    color: #999;
+    line-height: 1.65;
+    margin-bottom: 10px;
+  }
+
+  .topic-kws {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .kw-tag {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 3px 9px;
+  }
+
+  /* ── Export Row ── */
+  .export-row {
+    display: flex;
+    gap: 8px;
+    padding: 14px 16px;
+    background: var(--card2);
+  }
+
+  .export-btn {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 10px 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .export-btn:active { background: var(--card); border-color: var(--accent); color: var(--accent); }
+
+  /* ── Share Sheet Simulation ── */
+  .share-toast {
+    position: fixed;
+    bottom: calc(var(--safe-bottom) + 90px);
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: #333;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 20px;
+    border-radius: 20px;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 100;
+  }
+  .share-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── Empty state ── */
+  .empty-state {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--muted);
+  }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; }
+  .empty-title { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .empty-desc { font-size: 14px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-logo">YT<span>分析</span></div>
+    <div class="header-badge">Gemini 無料</div>
+  </div>
+
+  <!-- Scroll Area -->
+  <div class="scroll-area">
+
+    <!-- API Key -->
+    <div class="setup-card">
+      <div class="setup-label"><span class="dot"></span>Gemini APIキー</div>
+      <input class="field-input" id="apiKey" type="password"
+        placeholder="AIza..." autocomplete="off" autocorrect="off" spellcheck="false" />
+      <div class="field-hint">
+        無料取得 → <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a><br>
+        クレカ不要・完全無料
+      </div>
+    </div>
+
+    <!-- URL -->
+    <div class="setup-card">
+      <div class="setup-label"><span class="dot"></span>YouTube URL</div>
+      <input class="field-input" id="urlInput" type="url"
+        placeholder="https://youtube.com/watch?v=..."
+        autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
+      <div class="field-hint">配信アーカイブや通常動画のURLを貼り付けてください</div>
+    </div>
+
+    <!-- Status -->
+    <div class="status-card" id="statusCard">
+      <div class="status-icon" id="statusIcon">
+        <div class="pulse-ring" id="pulseRing"></div>
+      </div>
+      <div class="status-text-wrap">
+        <div class="status-step" id="statusStep">処理中...</div>
+        <div class="status-detail" id="statusDetail"></div>
+        <div class="progress-bar-wrap" id="progressWrap" style="display:none">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="results">
+
+      <!-- Video Info -->
+      <div class="result-section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <div class="section-title">
+            <div class="section-emoji">📹</div>
+            動画情報
+          </div>
+          <div class="section-right">
+            <span class="chevron">▾</span>
+          </div>
+        </div>
+        <div class="section-body">
+          <div class="info-grid" id="videoInfo"></div>
+        </div>
+      </div>
+
+      <!-- Transcript -->
+      <div class="result-section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <div class="section-title">
+            <div class="section-emoji">📝</div>
+            文字起こし
+          </div>
+          <div class="section-right">
+            <span class="section-count" id="transcriptCount"></span>
+            <span class="chevron">▾</span>
+          </div>
+        </div>
+        <div class="section-body">
+          <div class="transcript-list" id="transcriptList"></div>
+          <div class="export-row">
+            <button class="export-btn" onclick="exportTxt()">📄 TXT</button>
+            <button class="export-btn" onclick="exportSrt()">🎬 SRT字幕</button>
+            <button class="export-btn" onclick="shareTranscript()">🔗 共有</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Topics -->
+      <div class="result-section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <div class="section-title">
+            <div class="section-emoji">🗂</div>
+            話題別要約
+          </div>
+          <div class="section-right">
+            <span class="section-count" id="topicsCount"></span>
+            <span class="chevron">▾</span>
+          </div>
+        </div>
+        <div class="section-body">
+          <div id="topicList"></div>
+          <div class="export-row">
+            <button class="export-btn" onclick="exportTopics()">📄 Markdown保存</button>
+            <button class="export-btn" onclick="shareTopics()">🔗 共有</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /results -->
+
+    <!-- Empty state (initial) -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">🎬</div>
+      <div class="empty-title">分析を始めましょう</div>
+      <div class="empty-desc">APIキーとYouTube URLを入力して<br>下の「分析開始」ボタンをタップ</div>
+    </div>
+
+  </div><!-- /scroll-area -->
+
+  <!-- Fixed Bottom Button -->
+  <div class="analyze-wrap">
+    <button class="analyze-btn" id="analyzeBtn" onclick="startAnalysis()">
+      <span id="btnIcon">▶</span>
+      <span id="btnText">分析開始</span>
+    </button>
+  </div>
+
+</div><!-- /app -->
+
+<!-- Toast -->
+<div class="share-toast" id="toast"></div>
+
+<script>
+// ─── State ───────────────────────────────────
+const S = { transcript: [], topics: [], info: {}, videoId: null };
+
+// ─── Utils ───────────────────────────────────
+const $ = id => document.getElementById(id);
+const ts = sec => {
+  sec = Math.floor(sec);
+  const h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60), s = sec%60;
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+};
+const pad = n => String(n).padStart(2,'0');
+
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function setStatus(step, detail = '', progress = -1, isError = false) {
+  const card = $('statusCard');
+  card.className = 'status-card show' + (isError ? ' error' : '');
+  $('statusStep').className = 'status-step' + (isError ? ' error-text' : '');
+  $('statusStep').textContent = step;
+  $('statusDetail').textContent = detail;
+  $('statusIcon').className = 'status-icon' + (isError ? ' error-icon' : '');
+  $('statusIcon').innerHTML = isError
+    ? '<span style="font-size:20px">⚠️</span>'
+    : '<div class="pulse-ring"></div>';
+
+  const pw = $('progressWrap');
+  if (progress >= 0) {
+    pw.style.display = 'block';
+    $('progressBar').style.width = progress + '%';
+  } else {
+    pw.style.display = 'none';
+  }
+}
+
+function hideStatus() { $('statusCard').className = 'status-card'; }
+
+function setBtn(loading) {
+  $('analyzeBtn').disabled = loading;
+  $('btnIcon').textContent = loading ? '' : '▶';
+  $('btnText').textContent = loading ? '分析中...' : '分析開始';
+}
+
+function toggleSection(header) {
+  const body = header.nextElementSibling;
+  const isOpen = body.classList.toggle('open');
+  header.classList.toggle('open', isOpen);
+}
+
+function extractVideoId(url) {
+  const m = url.match(/(?:watch\?v=|youtu\.be\/|live\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+// ─── Safari/Chrome対応タイムアウト ──────────────
+function fetchWithTimeout(url, options = {}, ms = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  // signalをスプレッドせず直接代入して DataCloneError を回避
+  const opts = Object.assign({}, options);
+  opts.signal = controller.signal;
+  return fetch(url, opts).finally(() => clearTimeout(timer));
+}
+
+// ─── Fetch Video Info ─────────────────────────
+// YouTube公式oEmbed API（CORSフリー・スマホ対応）
+async function fetchVideoInfo(videoId) {
+  try {
+    const r = await fetchWithTimeout(
+      `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`,
+      {}, 8000
+    );
+    if (!r.ok) return null;
+    const d = await r.json();
+    return { title: d.title || '—', author: d.author_name || '—', lengthSeconds: null };
+  } catch { return null; }
+}
+
+// ─── Fetch Transcript ─────────────────────────
+// 複数プロキシ×複数インスタンスを試す（スマホSafari対応強化版）
+async function fetchTranscript(videoId) {
+  const proxies = [
+    url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+    url => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
+    url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+  ];
+  const instances = [
+    'https://invidious.privacydev.net',
+    'https://yt.cdaut.de',
+    'https://invidious.fdn.fr',
+  ];
+
+  for (const inst of instances) {
+    for (const proxyFn of proxies) {
+      try {
+        const capR = await fetchWithTimeout(proxyFn(`${inst}/api/v1/captions/${videoId}`), {}, 8000);
+        if (!capR.ok) continue;
+        const capRaw = await capR.text();
+        let capJson;
+        try {
+          const tmp = JSON.parse(capRaw);
+          capJson = tmp.contents ? JSON.parse(tmp.contents) : tmp;
+        } catch { continue; }
+        if (!capJson?.captions?.length) continue;
+
+        const cap = capJson.captions.find(c => c.language_code?.startsWith('ja'))
+          || capJson.captions[0];
+
+        const vttR = await fetchWithTimeout(proxyFn(`${inst}${cap.url}`), {}, 8000);
+        if (!vttR.ok) continue;
+        const vttRaw = await vttR.text();
+        let vttText;
+        try {
+          const tmp = JSON.parse(vttRaw);
+          vttText = tmp.contents ?? vttRaw;
+        } catch { vttText = vttRaw; }
+
+        const parsed = parseVTT(vttText);
+        if (parsed.length > 0) return parsed;
+      } catch { continue; }
+    }
+  }
+  return null;
+}
+
+function parseVTT(vtt) {
+  const entries = [];
+  for (const block of vtt.split(/\n\n+/)) {
+    const lines = block.trim().split('\n');
+    const arrow = lines.find(l => l.includes('-->'));
+    if (!arrow) continue;
+    const [a, b] = arrow.split('-->').map(s => s.trim().split(' ')[0]);
+    const text = lines.filter(l => !l.includes('-->') && !/^\d+$/.test(l.trim()))
+      .join(' ').replace(/<[^>]+>/g, '').trim();
+    if (text) entries.push({ start: vttSec(a), end: vttSec(b), text });
+  }
+  return entries;
+}
+
+function vttSec(s) {
+  const p = s.split(':').map(Number);
+  return p.length === 3 ? p[0]*3600+p[1]*60+p[2] : p[0]*60+p[1];
+}
+
+function demoTranscript() {
+  return [
+    "こんにちは、今日もよろしくお願いします。",
+    "今日はAIの最新トレンドについてお話しします。",
+    "まずは生成AIの現状から見ていきましょう。",
+    "ChatGPTやGeminiが世界中で使われています。",
+    "日本でも企業導入が急速に進んでいます。",
+    "次に動画編集でのAI活用事例を紹介します。",
+    "自動字幕生成ツールは精度が年々向上しています。",
+    "最後に今後の展望についてまとめます。",
+    "AIは道具であり、使いこなす人間側のスキルが重要です。",
+    "ご視聴ありがとうございました！"
+  ].map((text, i) => ({ start: i*28, end: (i+1)*28, text }));
+}
+
+// ─── Gemini API ───────────────────────────────
+async function analyzeWithGemini(transcript, apiKey) {
+  const fullText = transcript.map(t => `[${ts(t.start)}] ${t.text}`).join('\n').slice(0, 6000);
+
+  const prompt = `あなたはYouTube動画の編集アシスタントです。以下の文字起こしを分析し、JSONのみを返してください。説明文・コードブロック・前置きは一切不要です。
+
+## 文字起こし
+${fullText}
+
+## 出力形式（JSONのみ・必ずこの形式で）
+{"topics":[{"title":"話題タイトル","start":0,"end":60,"summary":"要約文","keywords":["キーワード1"]}]}
+
+話題は3〜8個で分けてください。`;
+
+  // v1beta と v1 の両方を試す
+  const endpoints = [
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-04-17:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+  ];
+
+  const body = JSON.stringify({
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.3, maxOutputTokens: 2048 }
+  });
+
+  let lastError = '';
+  for (const endpoint of endpoints) {
+    try {
+      console.log('[Gemini] 試行中:', endpoint);
+      // signalを使わないシンプルなfetchでDataCloneErrorを完全回避
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body,
+      });
+
+      console.log('[Gemini] レスポンスステータス:', res.status);
+      const data = await res.json();
+      console.log('[Gemini] レスポンスデータ:', JSON.stringify(data).slice(0, 200));
+
+      if (!res.ok) {
+        lastError = data.error?.message || `HTTP ${res.status}`;
+        console.warn('[Gemini] APIエラー:', lastError);
+        continue;
+      }
+
+      let text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      text = text.replace(/```json|```/g, '').trim();
+
+      const jsonStart = text.indexOf('{');
+      const jsonEnd = text.lastIndexOf('}');
+      if (jsonStart === -1 || jsonEnd === -1) {
+        lastError = 'レスポンスの形式が不正です';
+        continue;
+      }
+      return JSON.parse(text.slice(jsonStart, jsonEnd + 1));
+
+    } catch (e) {
+      lastError = e.message;
+      console.error('[Gemini] 例外:', e.name, e.message);
+      continue;
+    }
+  }
+
+  throw new Error(`Gemini API接続失敗: ${lastError}`);
+}
+
+// ─── Render ───────────────────────────────────
+function renderInfo(info, videoId) {
+  $('videoInfo').innerHTML = `
+    <div class="info-cell" style="grid-column:1/-1">
+      <div class="info-key">タイトル</div>
+      <div class="info-val">${info?.title || '—'}</div>
+    </div>
+    <div class="info-cell">
+      <div class="info-key">チャンネル</div>
+      <div class="info-val">${info?.author || '—'}</div>
+    </div>
+    <div class="info-cell">
+      <div class="info-key">動画時間</div>
+      <div class="info-val">${info?.lengthSeconds ? ts(info.lengthSeconds) : '—'}</div>
+    </div>
+  `;
+}
+
+function renderTranscript(transcript) {
+  $('transcriptCount').textContent = `${transcript.length}件`;
+  $('transcriptList').innerHTML = transcript.map(t => `
+    <div class="t-item">
+      <span class="t-ts">${ts(t.start)}</span>
+      <span class="t-text">${t.text}</span>
+    </div>
+  `).join('');
+}
+
+function renderTopics(topics) {
+  $('topicsCount').textContent = `${topics.length}件`;
+  $('topicList').innerHTML = topics.map((t, i) => `
+    <div class="topic-item">
+      <div class="topic-top">
+        <div class="topic-num-badge">${i+1}</div>
+        <div class="topic-meta">
+          <div class="topic-ts">${ts(t.start)} → ${ts(t.end)}</div>
+          <div class="topic-title-text">${t.title}</div>
+        </div>
+      </div>
+      <div class="topic-summary">${t.summary}</div>
+      ${t.keywords?.length ? `<div class="topic-kws">${t.keywords.map(k=>`<span class="kw-tag">${k}</span>`).join('')}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+// ─── Main ─────────────────────────────────────
+async function startAnalysis() {
+  const url = $('urlInput').value.trim();
+  const apiKey = $('apiKey').value.trim();
+
+  if (!url) { setStatus('URLを入力してください', '', -1, true); return; }
+  if (!apiKey) { setStatus('APIキーを入力してください', '', -1, true); return; }
+
+  const videoId = extractVideoId(url);
+  if (!videoId) { setStatus('正しいYouTube URLを入力してください', '', -1, true); return; }
+
+  S.videoId = videoId;
+  setBtn(true);
+  $('emptyState').style.display = 'none';
+  $('results').className = '';
+
+  try {
+    // Step 1
+    setStatus('動画情報を取得中...', 'サーバーに接続しています', 10);
+    const info = await fetchVideoInfo(videoId);
+    S.info = info || {};
+
+    // Step 2
+    setStatus('字幕データを取得中...', '少々お待ちください', 35);
+    let transcript = await fetchTranscript(videoId);
+
+    if (!transcript || !transcript.length) {
+      setStatus('字幕なし → デモデータで分析', '字幕が見つからないためサンプルを使用', 50);
+      await new Promise(r => setTimeout(r, 1000));
+      transcript = demoTranscript();
+    }
+
+    S.transcript = transcript;
+
+    // Step 3
+    setStatus('Gemini AIで分析中...', '話題を整理しています（10〜30秒）', 65);
+    const analysis = await analyzeWithGemini(transcript, apiKey);
+    S.topics = analysis.topics || [];
+
+    // Render
+    setStatus('結果を表示中...', '', 90);
+    renderInfo(info, videoId);
+    renderTranscript(transcript);
+    renderTopics(S.topics);
+
+    // Open first sections
+    setStatus('完了！', '', 100);
+    await new Promise(r => setTimeout(r, 500));
+    hideStatus();
+
+    $('results').className = 'show';
+
+    // Auto-open topics
+    const topicsHeader = document.querySelectorAll('.section-header')[2];
+    if (topicsHeader) toggleSection(topicsHeader);
+
+  } catch(e) {
+    const msg = e.message || '不明なエラー';
+    console.error('[startAnalysis] エラー:', e);
+    setStatus('エラーが発生しました', msg, -1, true);
+  } finally {
+    setBtn(false);
+  }
+}
+
+// ─── Export / Share ───────────────────────────
+function exportTxt() {
+  const content = S.transcript.map(t => `[${ts(t.start)}] ${t.text}`).join('\n');
+  dl('transcript.txt', content);
+  toast('📄 TXTを保存しました');
+}
+
+function exportSrt() {
+  const content = S.transcript.map((t, i) => {
+    return `${i+1}\n${srtTs(t.start)} --> ${srtTs(t.end)}\n${t.text}\n`;
+  }).join('\n');
+  dl('transcript.srt', content);
+  toast('🎬 SRTを保存しました');
+}
+
+function exportTopics() {
+  let md = `# 話題別要約\n\n`;
+  S.topics.forEach((t, i) => {
+    md += `## ${i+1}. ${t.title}\n**時間**: \`${ts(t.start)}\` → \`${ts(t.end)}\`\n\n${t.summary}\n\n`;
+    if (t.keywords?.length) md += `**キーワード**: ${t.keywords.join(', ')}\n\n`;
+    md += '---\n\n';
+  });
+  dl('topics.md', md);
+  toast('📄 Markdownを保存しました');
+}
+
+async function shareTranscript() {
+  const text = S.transcript.map(t => `[${ts(t.start)}] ${t.text}`).join('\n');
+  if (navigator.share) {
+    await navigator.share({ title: '文字起こし', text });
+  } else {
+    await navigator.clipboard.writeText(text);
+    toast('📋 クリップボードにコピーしました');
+  }
+}
+
+async function shareTopics() {
+  let text = '話題別要約\n\n';
+  S.topics.forEach((t, i) => {
+    text += `${i+1}. ${t.title}\n${ts(t.start)}〜${ts(t.end)}\n${t.summary}\n\n`;
+  });
+  if (navigator.share) {
+    await navigator.share({ title: '話題別要約', text });
+  } else {
+    await navigator.clipboard.writeText(text);
+    toast('📋 クリップボードにコピーしました');
+  }
+}
+
+function srtTs(sec) {
+  const h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60), s=Math.floor(sec%60), ms=Math.round((sec%1)*1000);
+  return `${pad(h)}:${pad(m)}:${pad(s)},${String(ms).padStart(3,'0')}`;
+}
+
+function dl(name, content) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type:'text/plain;charset=utf-8'}));
+  a.download = name;
+  a.click();
+}
+</script>
+</body>
+</html>
